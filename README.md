@@ -193,6 +193,8 @@ parameterized queries via Prisma (SQL-injection safe), hashed tokens at rest.
 `generate:module` · `db:migrate` · `db:seed` · `setup`
 
 ## Example requests
+More requests for auth, users, roles, files and notifications: [examples](examples/README.md).
+
 ```bash
 # Register + login
 curl -X POST localhost:3000/api/v1/auth/register -H 'content-type: application/json' \
