@@ -225,8 +225,42 @@ module diagrams (Mermaid): [docs/diagrams](docs/diagrams/README.md).
 | 403 | Missing permission — check the user's roles via `GET /roles/permissions` |
 | Jobs not running | Set `REDIS_URL` and run `npm run worker`; check `GET /api/v1/jobs` |
 | Data lost on restart | In-memory mode — set `DATABASE_URL`, run `db:generate && db:migrate && db:seed` |
-| Port in use | Change `PORT` in `.env` |
+| Port in use | See [Docker and Prisma](#docker-and-prisma) |
 | Emails only logged | Set `SMTP_HOST` (+ user/pass) for real delivery |
+
+### Docker and Prisma
+
+**`port is already allocated` or `EADDRINUSE`**
+- Cause: another program uses port 3000, 5432 (PostgreSQL) or 6379 (Redis).
+- Fix with Docker: in `docker-compose.yml`, change the number on the left, for example `"3001:3000"`. Changing `PORT` in `.env` has no effect there.
+- Fix without Docker: set the variable when you start the API: `PORT=3001 npm run dev`.
+
+**`DATABASE_URL` is in `.env`, but data is lost on restart**
+- Cause: `npm run dev`, `start` and `worker` don't load `.env`, so the API uses the in-memory store. The log has no `prisma: connected` line after the first request.
+- Fix: export the variables first (bash or zsh): `set -a; . ./.env; set +a; npm run dev`.
+
+**Prisma can't connect, or rejects the URL (`P1000`, `P1001`, `P1013`)**
+- Cause: `DATABASE_URL` has a wrong format, host or password.
+- Fix: use `postgresql://USER:PASSWORD@HOST:5432/DATABASE`. From your computer the host is `localhost`; between Compose containers it is `postgres`. Encode special characters in the password: `@` is `%40` and `#` is `%23`.
+
+**`Failed to load @prisma/client` or `@prisma/client did not initialize yet`**
+- Cause: the Prisma client was not generated, or `prisma/schema.prisma` changed since then.
+- Fix: run `npm run db:generate` and restart the API. The Docker image does this during the build, so there run `docker compose up --build`.
+
+**`The table ... does not exist` (`P2021`)**
+- Cause: the database is empty. `docker compose up` starts PostgreSQL but does not create the tables, and the repository has no migration files yet.
+- Fix: with the containers running, create the tables from your computer:
+
+  ```bash
+  export DATABASE_URL=postgresql://starter:starter@localhost:5432/starter
+  npm run db:migrate   # creates the first migration if there is none
+  npm run db:seed      # roles, permissions and an admin user
+  ```
+
+**`cache: redis unavailable, using in-memory fallback`**
+- Cause: `REDIS_URL` is set, but the API could not reach Redis. The host is `localhost` from your computer and `redis` between Compose containers.
+- Effect: the cache and the rate-limit counters stay in the memory of that process and are lost on restart.
+- Fix: start Redis (`docker compose up -d redis`), then restart the API. It tries to connect only once. To work without Redis, leave `REDIS_URL` unset.
 
 ## License
 MIT
