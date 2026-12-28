@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { env } from "../src/config/env.js";
 import { cache } from "../src/lib/cache.js";
 import { enqueue, registerHandler } from "../src/lib/queue.js";
 import { store } from "../src/lib/store.js";
@@ -21,13 +22,57 @@ describe("cache", () => {
   });
 });
 describe("queue", () => {
-  it("retries then marks failed", async () => {
+  afterEach(() => { vi.useRealTimers(); });
+
+  it("uses the in-process queue even when CI provides Redis", () => {
+    expect(env.REDIS_URL).toBeFalsy();
+  });
+
+  it("marks a job failed after its only attempt", async () => {
+    vi.useFakeTimers();
     store.reset();
-    registerHandler("always-fails", async () => { throw new Error("boom"); });
-    const job = await enqueue("always-fails", {}, { maxAttempts: 1 });
-    await new Promise((r) => setTimeout(r, 50));
+    const handler = vi.fn(async () => { throw new Error("boom"); });
+    registerHandler("always-fails-once", handler);
+    const job = await enqueue("always-fails-once", {}, { maxAttempts: 1 });
+    expect(job.status).toBe("pending");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(handler).toHaveBeenCalledTimes(1);
+    expect(store.jobs.get(job.id)?.attempts).toBe(1);
     expect(store.jobs.get(job.id)?.status).toBe("failed");
     expect(store.jobs.get(job.id)?.lastError).toBe("boom");
+  });
+
+  it("retries with backoff then marks failed", async () => {
+    vi.useFakeTimers();
+    store.reset();
+    const handler = vi.fn(async () => { throw new Error("boom"); });
+    registerHandler("always-fails", handler);
+    const job = await enqueue("always-fails", {}, { maxAttempts: 2 });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(handler).toHaveBeenCalledTimes(1);
+    expect(store.jobs.get(job.id)).toMatchObject({ status: "pending", attempts: 1, lastError: "boom" });
+    await vi.advanceTimersByTimeAsync(1999);
+    expect(handler).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(handler).toHaveBeenCalledTimes(2);
+    expect(store.jobs.get(job.id)).toMatchObject({ status: "failed", attempts: 2, lastError: "boom" });
+    await vi.advanceTimersByTimeAsync(4000);
+    expect(handler).toHaveBeenCalledTimes(2);
+  });
+
+  it("clears the last error when a retry succeeds", async () => {
+    vi.useFakeTimers();
+    store.reset();
+    const handler = vi.fn<() => Promise<void>>()
+      .mockRejectedValueOnce(new Error("temporary"))
+      .mockResolvedValueOnce(undefined);
+    registerHandler("fails-once", handler);
+    const job = await enqueue("fails-once", {}, { maxAttempts: 2 });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(store.jobs.get(job.id)).toMatchObject({ status: "pending", attempts: 1, lastError: "temporary" });
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(handler).toHaveBeenCalledTimes(2);
+    expect(store.jobs.get(job.id)).toMatchObject({ status: "completed", attempts: 2, lastError: null });
   });
   it("transaction rolls back on throw", async () => {
     store.reset();
