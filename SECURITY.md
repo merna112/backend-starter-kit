@@ -14,7 +14,7 @@ Please **do not** report security vulnerabilities through public GitHub issues, 
 
 Instead, report them privately to the maintainer:
 
-- **Contact:** `[INSERT SECURITY EMAIL OR PRIVATE REPORTING LINK]` (placeholder for maintainer)
+- **Contact:** `mirnaibrahim198@gmail.com`
 
 Please include as much of the following information as possible so the issue can be reproduced and fixed quickly:
 
