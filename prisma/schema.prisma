@@ -1,128 +1,165 @@
 // Production persistence schema (PostgreSQL). The kit runs/tests with an
 // in-memory store by default; swap repositories to Prisma using these models.
-generator client { provider = "prisma-client-js" }
-datasource db { provider = "postgresql"; url = env("DATABASE_URL") }
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
 
 model User {
-  id            String    @id @default(uuid())
-  email         String    @unique
+  id            String         @id @default(uuid())
+  email         String         @unique
   name          String
   passwordHash  String
-  emailVerified Boolean   @default(false)
-  failedLogins  Int       @default(0)
+  emailVerified Boolean        @default(false)
+  failedLogins  Int            @default(0)
   lockedUntil   DateTime?
   totpSecret    String?
-  totpEnabled   Boolean   @default(false)
+  totpEnabled   Boolean        @default(false)
   roles         UserRole[]
   sessions      Session[]
   tokens        OneTimeToken[]
   notifications Notification[]
   files         FileRecord[]
   auditLogs     AuditLog[]
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
   @@index([email])
 }
+
 model Role {
-  id          String @id @default(uuid())
-  name        String @unique
-  description String @default("")
+  id          String           @id @default(uuid())
+  name        String           @unique
+  description String           @default("")
   permissions RolePermission[]
   users       UserRole[]
-  createdAt   DateTime @default(now())
+  createdAt   DateTime         @default(now())
 }
+
 model Permission {
-  id          String @id @default(uuid())
-  name        String @unique // e.g. users:create
-  description String @default("")
+  id          String           @id @default(uuid())
+  name        String           @unique // e.g. users:create
+  description String           @default("")
   roles       RolePermission[]
 }
+
 model UserRole {
-  userId String; roleId String
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-  role Role @relation(fields: [roleId], references: [id], onDelete: Cascade)
-  @@id([userId, roleId]) @@index([roleId])
+  userId String
+  roleId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role   Role   @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@id([userId, roleId])
+  @@index([roleId])
 }
+
 model RolePermission {
-  roleId String; permissionId String
-  role Role @relation(fields: [roleId], references: [id], onDelete: Cascade)
-  permission Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
-  @@id([roleId, permissionId]) @@index([permissionId])
+  roleId       String
+  permissionId String
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+  @@index([permissionId])
 }
+
 model Session {
-  id               String @id @default(uuid())
+  id               String   @id @default(uuid())
   userId           String
-  refreshTokenHash String @unique
+  refreshTokenHash String   @unique
   familyId         String
-  revoked          Boolean @default(false)
+  revoked          Boolean  @default(false)
   expiresAt        DateTime
-  userAgent        String @default("")
-  ip               String @default("")
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-  createdAt DateTime @default(now())
-  lastUsedAt DateTime @default(now())
-  @@index([userId]) @@index([familyId]) @@index([expiresAt])
-}
-model OneTimeToken {
-  id String @id @default(uuid())
-  userId String
-  type String // email_verify | password_reset
-  tokenHash String @unique
-  expiresAt DateTime
-  usedAt DateTime?
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-  @@index([userId, type]) @@index([expiresAt])
-}
-model Notification {
-  id String @id @default(uuid())
-  userId String
-  title String
-  body String @default("")
-  read Boolean @default(false)
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-  createdAt DateTime @default(now())
-  @@index([userId, read])
-}
-model FileRecord {
-  id String @id @default(uuid())
-  ownerId String
-  filename String
-  mimeType String
-  size Int
-  checksum String
-  storageKey String // object-storage key in production (S3 etc.)
-  owner User @relation(fields: [ownerId], references: [id], onDelete: Cascade)
-  createdAt DateTime @default(now())
-  @@index([ownerId]) @@index([checksum])
-}
-model AuditLog {
-  id String @id @default(uuid())
-  actorId String?
-  action String
-  resource String
-  meta Json @default("{}")
-  actor User? @relation(fields: [actorId], references: [id], onDelete: SetNull)
-  createdAt DateTime @default(now())
-  @@index([actorId]) @@index([action]) @@index([createdAt])
-}
-model IdempotencyRecord {
-  key String @id
-  requestHash String
-  status Int
-  body Json
-  expiresAt DateTime
-  createdAt DateTime @default(now())
+  userAgent        String   @default("")
+  ip               String   @default("")
+  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt        DateTime @default(now())
+  lastUsedAt       DateTime @default(now())
+
+  @@index([userId])
+  @@index([familyId])
   @@index([expiresAt])
 }
-model JobRecord {
-  id String @id @default(uuid())
-  name String
-  payload Json
-  status String @default("pending")
-  attempts Int @default(0)
-  maxAttempts Int @default(3)
-  lastError String?
-  runAt DateTime @default(now())
+
+model OneTimeToken {
+  id        String    @id @default(uuid())
+  userId    String
+  type      String // email_verify | password_reset
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, type])
+  @@index([expiresAt])
+}
+
+model Notification {
+  id        String   @id @default(uuid())
+  userId    String
+  title     String
+  body      String   @default("")
+  read      Boolean  @default(false)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   createdAt DateTime @default(now())
+
+  @@index([userId, read])
+}
+
+model FileRecord {
+  id         String   @id @default(uuid())
+  ownerId    String
+  filename   String
+  mimeType   String
+  size       Int
+  checksum   String
+  storageKey String // object-storage key in production (S3 etc.)
+  owner      User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now())
+
+  @@index([ownerId])
+  @@index([checksum])
+}
+
+model AuditLog {
+  id        String   @id @default(uuid())
+  actorId   String?
+  action    String
+  resource  String
+  meta      Json     @default("{}")
+  actor     User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  createdAt DateTime @default(now())
+
+  @@index([actorId])
+  @@index([action])
+  @@index([createdAt])
+}
+
+model IdempotencyRecord {
+  key         String   @id
+  requestHash String
+  status      Int
+  body        Json
+  expiresAt   DateTime
+  createdAt   DateTime @default(now())
+
+  @@index([expiresAt])
+}
+
+model JobRecord {
+  id          String   @id @default(uuid())
+  name        String
+  payload     Json
+  status      String   @default("pending")
+  attempts    Int      @default(0)
+  maxAttempts Int      @default(3)
+  lastError   String?
+  runAt       DateTime @default(now())
+  createdAt   DateTime @default(now())
+
   @@index([status, runAt])
 }
