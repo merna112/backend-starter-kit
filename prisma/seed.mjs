@@ -1,4 +1,5 @@
 // Seed RBAC + an admin user. Requires DATABASE_URL + `npx prisma generate`.
+// Plain JS so it also runs inside the production Docker image (no tsx).
 import { PrismaClient } from "@prisma/client";
 import bcrypt from "bcryptjs";
 
@@ -21,7 +22,14 @@ async function main() {
       update: {}, create: { roleId: admin.id, permissionId: p.id },
     });
   }
-  await prisma.role.upsert({ where: { name: "user" }, update: {}, create: { name: "user", description: "Standard user" } });
+  const userRole = await prisma.role.upsert({ where: { name: "user" }, update: {}, create: { name: "user", description: "Standard user" } });
+  const userPerms = ["users:read", "notifications:read", "files:create", "files:read", "files:delete"];
+  for (const p of all.filter((x) => userPerms.includes(x.name))) {
+    await prisma.rolePermission.upsert({
+      where: { roleId_permissionId: { roleId: userRole.id, permissionId: p.id } },
+      update: {}, create: { roleId: userRole.id, permissionId: p.id },
+    });
+  }
   const email = process.env.SEED_ADMIN_EMAIL ?? "admin@example.com";
   const password = process.env.SEED_ADMIN_PASSWORD ?? "change-me-admin-password";
   const user = await prisma.user.upsert({
@@ -34,4 +42,6 @@ async function main() {
   });
   console.log(`Seeded permissions, roles, admin ${email}`);
 }
-main().finally(() => prisma.$disconnect());
+main()
+  .catch((err) => { console.error(err); process.exit(1); })
+  .finally(() => prisma.$disconnect());
