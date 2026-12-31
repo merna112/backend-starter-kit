@@ -6,13 +6,14 @@ import { PERMISSIONS } from "./store.js";
  * Prisma persistence, enabled by setting DATABASE_URL. The client is
  * lazy-loaded so in-memory mode (tests/dev with no DATABASE_URL) never
  * requires a generated Prisma client or a reachable database.
- * Run `npm run db:generate && npm run db:migrate` before enabling it.
+ * Run `npm run db:generate && npm run db:deploy` before enabling it.
  */
 // Justified `any`: the generated Prisma client types only exist after
 // `prisma generate` at deploy time; repositories are the single boundary.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type Prisma = any;
-export const usePrisma = Boolean(env.DATABASE_URL) && env.NODE_ENV !== "test";
+export const usePrisma =
+  Boolean(env.DATABASE_URL) && (env.NODE_ENV !== "test" || env.PRISMA_IN_TESTS);
 
 let client: Prisma | null = null;
 let seeded: Promise<void> | null = null;
