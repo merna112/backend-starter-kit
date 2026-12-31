@@ -158,7 +158,7 @@ schema.
 
 With no `DATABASE_URL`, the kit runs on an **in-memory store** so it works and tests
 pass with zero setup. To persist data, point `DATABASE_URL` at PostgreSQL and run
-`npm run db:generate && npm run db:migrate && npm run db:seed` — repositories then
+`npm run db:generate && npm run db:deploy && npm run db:seed` — repositories then
 use Prisma automatically. Set `REDIS_URL` for Redis + BullMQ, `SMTP_HOST` for real
 email, and `S3_BUCKET` for object storage (see `.env.example`).
 
@@ -190,7 +190,7 @@ parameterized queries via Prisma (SQL-injection safe), hashed tokens at rest.
 
 ## Scripts
 `dev` · `build` · `start` · `worker` · `test` · `test:coverage` · `lint` · `typecheck` ·
-`generate:module` · `db:migrate` · `db:seed` · `setup`
+`generate:module` · `db:migrate` · `db:deploy` · `db:seed` · `test:integration` · `setup`
 
 ## Example requests
 More requests for auth, users, roles, files and notifications: [examples](examples/README.md).
@@ -224,7 +224,7 @@ module diagrams (Mermaid): [docs/diagrams](docs/diagrams/README.md).
 | 401 on every request | Access token expired (15m) — call `POST /auth/refresh`; check `JWT_*_SECRET` unchanged |
 | 403 | Missing permission — check the user's roles via `GET /roles/permissions` |
 | Jobs not running | Set `REDIS_URL` and run `npm run worker`; check `GET /api/v1/jobs` |
-| Data lost on restart | In-memory mode — set `DATABASE_URL`, run `db:generate && db:migrate && db:seed` |
+| Data lost on restart | In-memory mode — set `DATABASE_URL`, run `db:generate && db:deploy && db:seed` |
 | Port in use | See [Docker and Prisma](#docker-and-prisma) |
 | Emails only logged | Set `SMTP_HOST` (+ user/pass) for real delivery |
 
